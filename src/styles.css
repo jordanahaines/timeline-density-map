@@ -5,6 +5,7 @@
   --tdm-muted: #6b6358;
   --tdm-hover: rgba(42, 38, 32, 0.2);
   --tdm-circle: #6b6358;
+  --tdm-star: #000;
   --tdm-font: system-ui, sans-serif;
   --tdm-font-size: 10px;
   position: relative;
@@ -71,9 +72,18 @@
   color: var(--tdm-muted);
 }
 
+.tdm-header[data-rotated] button {
+  position: relative;
+  overflow: visible;
+}
+
 .tdm-header[data-rotated] span {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
+  position: absolute;
+  z-index: 1;
+  left: 35%;
+  bottom: 4px;
+  transform: rotate(-22.5deg);
+  transform-origin: left bottom;
 }
 
 .tdm-labels {

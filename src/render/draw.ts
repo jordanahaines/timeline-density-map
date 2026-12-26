@@ -7,6 +7,7 @@ export type Theme = {
   ink: string;
   hover: string;
   circle: string;
+  star: string;
 };
 
 export type Highlight = {
@@ -38,30 +39,21 @@ export function highlightFor(scene: Scene, hit: Hit | null): Highlight | null {
   return { col: hit.col, rows, related };
 }
 
-// Lucide "link-2" on a 24 x 24 grid.
-const LINK_PATHS = [
-  "M9 17H7A5 5 0 0 1 7 7h2",
-  "M15 7h2a5 5 0 1 1 0 10h-2",
-  "M8 12h8",
-];
-
-function drawLink(
+/** A solid five-pointed star centred on (x, y). */
+function drawStar(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  size: number,
+  radius: number,
 ) {
-  if (typeof Path2D === "undefined") return;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(Math.PI / 2);
-  ctx.scale(size / 24, size / 24);
-  ctx.translate(-12, -12);
-  ctx.lineWidth = 2;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  for (const path of LINK_PATHS) ctx.stroke(new Path2D(path));
-  ctx.restore();
+  ctx.beginPath();
+  for (let point = 0; point < 10; point++) {
+    const angle = (point * Math.PI) / 5 - Math.PI / 2;
+    const reach = point % 2 === 0 ? radius : radius * 0.45;
+    ctx.lineTo(x + reach * Math.cos(angle), y + reach * Math.sin(angle));
+  }
+  ctx.closePath();
+  ctx.fill();
 }
 
 export type DrawOptions = {
@@ -75,7 +67,7 @@ export type DrawOptions = {
   selected: Marked | null;
 };
 
-/** Draws the visible part of the grid: rules, hover, links, then circles. */
+/** Draws the visible part of the grid: rules, hover, circles, then stars. */
 export function draw(
   ctx: CanvasRenderingContext2D,
   scene: Scene,
@@ -115,25 +107,6 @@ export function draw(
   // A stack can reach past the visible rows, so loop over whole columns.
   for (let col = firstCol; col <= lastCol; col++) {
     const column = scene.columns[col]!;
-    for (const link of column.links.values()) {
-      const hot =
-        highlight?.col === col &&
-        highlight.rows.has(link.row) &&
-        highlight.rows.has(link.row + 1);
-      const picked =
-        selected?.col === col &&
-        selected.rows.includes(link.row) &&
-        selected.rows.includes(link.row + 1);
-      ctx.globalAlpha = 0.4;
-      ctx.strokeStyle = theme.ink;
-      drawLink(
-        ctx,
-        col * size + size / 2,
-        (link.row + 1) * size,
-        size * (hot || picked ? 0.42 : 0.32),
-      );
-    }
-
     for (const circle of column.circles.values()) {
       const color = scene.rows[circle.row]!.color ?? theme.circle;
       const hot =
@@ -150,6 +123,32 @@ export function draw(
       ctx.lineWidth = picked ? 2.5 : hot ? 1.5 : 1;
       ctx.strokeStyle = picked || hot ? theme.ink : color;
       ctx.stroke();
+    }
+
+    // Stars go on top, beside their two circles so small ones stay visible.
+    for (const link of column.links.values()) {
+      const hot =
+        highlight?.col === col &&
+        highlight.rows.has(link.row) &&
+        highlight.rows.has(link.row + 1);
+      const picked =
+        selected?.col === col &&
+        selected.rows.includes(link.row) &&
+        selected.rows.includes(link.row + 1);
+      const radius = size * (hot || picked ? 0.23 : 0.19);
+      const widest = Math.max(
+        column.circles.get(link.row)?.r ?? 0,
+        column.circles.get(link.row + 1)?.r ?? 0,
+      );
+      const offset = Math.min(widest + radius, size / 2 - radius / 2);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = theme.star;
+      drawStar(
+        ctx,
+        col * size + size / 2 + offset,
+        (link.row + 1) * size,
+        radius,
+      );
     }
   }
   ctx.restore();

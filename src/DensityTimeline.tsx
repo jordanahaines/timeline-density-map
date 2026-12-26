@@ -53,8 +53,9 @@ export type DensityTimelineProps = {
 };
 
 const POPOVER_CLOSE_MS = 120;
-/** Rough glyph width, used to decide whether header labels need rotating. */
+/** Rough glyph width, used to decide whether header labels need slanting. */
 const CHAR_WIDTH = 5.6;
+const SLANT = (22.5 * Math.PI) / 180;
 
 function targetFor(scene: Scene, hit: Hit | null): Target | null {
   const [first, second] = hit?.circles ?? [];
@@ -122,6 +123,7 @@ function readTheme(element: Element): Theme {
     ink: read("--tdm-ink", "#2a2620"),
     hover: read("--tdm-hover", "rgba(42, 38, 32, 0.2)"),
     circle: read("--tdm-circle", "#6b6358"),
+    star: read("--tdm-star", "#000"),
   };
 }
 
@@ -165,12 +167,20 @@ export function DensityTimeline({
     ...scene.columns.map((column) => column.bucket.label.length),
   );
   const rotated = longestLabel * CHAR_WIDTH > cellSize - 2;
-  const headerHeight = rotated ? Math.ceil(longestLabel * CHAR_WIDTH) + 10 : 24;
+  const labelLength = longestLabel * CHAR_WIDTH;
+  const headerHeight = rotated
+    ? Math.ceil(labelLength * Math.sin(SLANT)) + 18
+    : 24;
+  // Room for the last slanted label, which runs past its column.
+  const overhang = rotated
+    ? Math.max(0, Math.ceil(labelLength * Math.cos(SLANT) - cellSize / 2))
+    : 0;
 
   const root = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const popoverBox = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const hoverKey = useRef("");
 
@@ -276,6 +286,16 @@ export function DensityTimeline({
     scroller.current.scrollLeft = first * cellSize;
     paint();
   }, [scene, empty, cellSize, paint]);
+
+  // Lift a popover that would run off the bottom of the window.
+  useLayoutEffect(() => {
+    const box = popoverBox.current;
+    if (!box || !popover) return;
+    box.style.top = `${popover.top}px`;
+    const { top, bottom } = box.getBoundingClientRect();
+    const over = Math.min(bottom + 8 - window.innerHeight, top - 8);
+    if (over > 0) box.style.top = `${popover.top - over}px`;
+  });
 
   const reportOrder = useRef(onRowOrderChange);
   useEffect(() => {
@@ -406,7 +426,7 @@ export function DensityTimeline({
     }`;
   }
   const columnsStyle: CSSProperties = {
-    gridTemplateColumns: `${labelWidth}px ${scene.width + 1}px`,
+    gridTemplateColumns: `${labelWidth}px ${scene.width + 1 + overhang}px`,
     gridTemplateRows: `${headerHeight}px ${scene.height}px`,
   };
 
@@ -482,6 +502,7 @@ export function DensityTimeline({
       </div>
       {popoverRow && popover && renderRowPopover && (
         <div
+          ref={popoverBox}
           id="tdm-popover"
           role="tooltip"
           className="tdm-popover"
