@@ -144,7 +144,8 @@ describe("geometry", () => {
     );
     const [a, b] = circles(s);
     expect(a!.r).toBe(cellSize / 2 - 1);
-    expect(a!.r / b!.r).toBeCloseTo(2);
+    expect(b!.r).toBeGreaterThanOrEqual(6);
+    expect(b!.r).toBeLessThan(a!.r);
   });
 
   it("centres circles that share nothing, without overlap", () => {

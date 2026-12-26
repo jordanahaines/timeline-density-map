@@ -247,6 +247,31 @@ describe("DensityTimeline", () => {
     expect(scroller().scrollLeft).toBe(320);
   });
 
+  it("draws overlap stars only when asked", () => {
+    const fill = vi.fn();
+    const context = new Proxy({ fill } as Record<string | symbol, unknown>, {
+      get: (target, key) => (target[key] ??= vi.fn()),
+    });
+    const spy = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue(context as unknown as CanvasRenderingContext2D);
+    const fills = (overlapStars: boolean) => {
+      fill.mockClear();
+      const view = render(
+        <DensityTimeline
+          events={list}
+          rows={rows}
+          buckets={buckets}
+          overlapStars={overlapStars}
+        />,
+      );
+      view.unmount();
+      return fill.mock.calls.length;
+    };
+    expect(fills(true)).toBeGreaterThan(fills(false));
+    spy.mockRestore();
+  });
+
   it("announces the Later column", () => {
     render(
       <DensityTimeline

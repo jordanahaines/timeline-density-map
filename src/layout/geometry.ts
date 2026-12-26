@@ -1,15 +1,20 @@
-const MIN_RADIUS = 3;
+const MIN_RADIUS = 6;
 
-/** Area is proportional to count, between a visible minimum and the column. */
+/**
+ * A single event gets a clearly visible circle and the busiest square fills its
+ * column. Between them the radius grows with the square root of the extra
+ * events.
+ */
 export function radius(
   count: number,
   maxCount: number,
   cellSize: number,
 ): number {
   const largest = cellSize / 2 - 1;
-  return Math.max(
-    Math.min(MIN_RADIUS, largest),
-    largest * Math.sqrt(count / maxCount),
+  if (maxCount <= 1) return largest;
+  const smallest = Math.min(MIN_RADIUS, largest);
+  return (
+    smallest + (largest - smallest) * Math.sqrt((count - 1) / (maxCount - 1))
   );
 }
 

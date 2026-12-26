@@ -45,6 +45,7 @@ function App() {
           events={events}
           rows={rows}
           labelWidth={48}
+          overlapStars
           renderRowLabel={cover}
           renderRowPopover={(row) => (
             <div style={{ padding: 12, width: 200 }}>

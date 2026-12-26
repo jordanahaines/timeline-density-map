@@ -35,6 +35,8 @@ export type DensityTimelineProps = {
   renderRowLabel?: (row: TimelineRow) => ReactNode;
   renderRowPopover?: (row: TimelineRow) => ReactNode;
   renderEmpty?: () => ReactNode;
+  /** Mark where two rows' circles share events with a star. Off by default. */
+  overlapStars?: boolean;
   /** Row height and column width in pixels. */
   cellSize?: number;
   /** Width of the row label column in pixels. */
@@ -137,6 +139,7 @@ export function DensityTimeline({
   renderRowLabel,
   renderRowPopover,
   renderEmpty,
+  overlapStars = false,
   cellSize = 32,
   labelWidth = 160,
   className,
@@ -263,8 +266,9 @@ export function DensityTimeline({
       height,
       highlight,
       selected,
+      overlapStars,
     });
-  }, [scene, highlight, selected, labelWidth, headerHeight]);
+  }, [scene, highlight, selected, overlapStars, labelWidth, headerHeight]);
 
   useLayoutEffect(paint);
 

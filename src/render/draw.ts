@@ -65,14 +65,17 @@ export type DrawOptions = {
   height: number;
   highlight: Highlight | null;
   selected: Marked | null;
+  overlapStars: boolean;
 };
 
 /** Draws the visible part of the grid: rules, hover, circles, then stars. */
 export function draw(
   ctx: CanvasRenderingContext2D,
   scene: Scene,
-  { theme, left, top, width, height, highlight, selected }: DrawOptions,
+  options: DrawOptions,
 ) {
+  const { theme, left, top, width, height, highlight, selected } = options;
+  const { overlapStars } = options;
   const size = scene.cellSize;
   const firstCol = Math.max(0, Math.floor(left / size) - 1);
   const lastCol = Math.min(
@@ -125,8 +128,12 @@ export function draw(
       ctx.stroke();
     }
 
-    // Stars go on top, beside their two circles so small ones stay visible.
+    if (!overlapStars) continue;
+    // On top, in the middle of where each linked pair overlaps.
     for (const link of column.links.values()) {
+      const upper = column.circles.get(link.row);
+      const lower = column.circles.get(link.row + 1);
+      if (!upper || !lower) continue;
       const hot =
         highlight?.col === col &&
         highlight.rows.has(link.row) &&
@@ -135,19 +142,13 @@ export function draw(
         selected?.col === col &&
         selected.rows.includes(link.row) &&
         selected.rows.includes(link.row + 1);
-      const radius = size * (hot || picked ? 0.23 : 0.19);
-      const widest = Math.max(
-        column.circles.get(link.row)?.r ?? 0,
-        column.circles.get(link.row + 1)?.r ?? 0,
-      );
-      const offset = Math.min(widest + radius, size / 2 - radius / 2);
       ctx.globalAlpha = 1;
       ctx.fillStyle = theme.star;
       drawStar(
         ctx,
-        col * size + size / 2 + offset,
-        (link.row + 1) * size,
-        radius,
+        upper.x,
+        (upper.y + upper.r + lower.y - lower.r) / 2,
+        size * (hot || picked ? 0.2 : 0.16),
       );
     }
   }
