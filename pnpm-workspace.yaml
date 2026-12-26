@@ -1,0 +1,5 @@
+# Its own root, even when checked out inside another pnpm project.
+packages:
+  - "."
+onlyBuiltDependencies:
+  - esbuild

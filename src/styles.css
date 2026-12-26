@@ -1,0 +1,145 @@
+.tdm {
+  --tdm-background: #fbf8f2;
+  --tdm-grid: #e2dacb;
+  --tdm-ink: #2a2620;
+  --tdm-muted: #6b6358;
+  --tdm-hover: rgba(42, 38, 32, 0.2);
+  --tdm-circle: #6b6358;
+  --tdm-star: #000;
+  --tdm-font: system-ui, sans-serif;
+  --tdm-font-size: 10px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 100%;
+  font-family: var(--tdm-font);
+  font-size: var(--tdm-font-size);
+  color: var(--tdm-ink);
+  background: var(--tdm-background);
+}
+
+.tdm-scroll {
+  overflow: auto;
+  min-height: 0;
+}
+
+.tdm-content {
+  display: grid;
+  width: max-content;
+}
+
+.tdm button {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.tdm-corner,
+.tdm-header,
+.tdm-labels {
+  position: sticky;
+  background: var(--tdm-background);
+}
+
+.tdm-corner {
+  top: 0;
+  left: 0;
+  z-index: 3;
+  border-bottom: 1px solid var(--tdm-grid);
+}
+
+.tdm-header {
+  top: 0;
+  z-index: 2;
+  display: flex;
+  border-bottom: 1px solid var(--tdm-grid);
+}
+
+.tdm-header button {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--tdm-muted);
+}
+
+.tdm-header[data-rotated] button {
+  position: relative;
+  overflow: visible;
+}
+
+.tdm-header[data-rotated] span {
+  position: absolute;
+  z-index: 1;
+  left: 35%;
+  bottom: 4px;
+  transform: rotate(-22.5deg);
+  transform-origin: left bottom;
+}
+
+.tdm-labels {
+  left: 0;
+  z-index: 2;
+}
+
+.tdm .tdm-label {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: left;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--tdm-grid);
+}
+
+.tdm .tdm-label[data-active] {
+  box-shadow: inset 0 0 0 2px var(--tdm-ink);
+}
+
+.tdm-body {
+  position: relative;
+}
+
+.tdm-body:focus-visible {
+  outline: 2px solid var(--tdm-ink);
+  outline-offset: -2px;
+}
+
+.tdm-canvas {
+  position: sticky;
+  display: block;
+}
+
+.tdm-popover {
+  position: absolute;
+  z-index: 10;
+  background: var(--tdm-background);
+  border: 1px solid var(--tdm-grid);
+  box-shadow: 0 4px 16px rgba(42, 38, 32, 0.15);
+}
+
+.tdm-empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--tdm-muted);
+}
+
+.tdm-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
