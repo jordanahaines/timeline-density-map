@@ -31,7 +31,8 @@ export function buildBuckets(
   if (min === Infinity) return [];
 
   const buckets: Bucket[] = [];
-  for (const { from, to, size } of segments) {
+  const ascending = [...segments].sort((a, b) => a.from - b.from);
+  for (const { from, to, size } of ascending) {
     if (!(size > 0)) continue;
     for (let i = 0; buckets.length < MAX_BUCKETS; i++) {
       // Multiplying, not accumulating, keeps fractional sizes from drifting.

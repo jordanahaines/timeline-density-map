@@ -45,6 +45,17 @@ describe("buckets", () => {
     expect(formatYear(-500)).toBe("500 BC");
   });
 
+  it("accepts segments in any order", () => {
+    const buckets = buildBuckets(
+      [5, 15],
+      [
+        { from: 10, to: 20, size: 10 },
+        { from: 0, to: 10, size: 10 },
+      ],
+    );
+    expect(buckets.map((b) => b.start)).toEqual([0, 10]);
+  });
+
   it("returns nothing for no finite times", () => {
     expect(buildBuckets([Number.NaN])).toEqual([]);
   });

@@ -180,6 +180,85 @@ describe("DensityTimeline", () => {
     HTMLCanvasElement.prototype.getContext = () => null;
   });
 
+  it("keeps focus when inputs are re-created, and hovers again", () => {
+    const props = { buckets, rowOrder: ["a", "b", "c"] };
+    const onHover = vi.fn();
+    const view = render(
+      <DensityTimeline
+        {...props}
+        events={list}
+        rows={rows}
+        onHover={onHover}
+      />,
+    );
+    fireEvent.keyDown(grid(), { key: "ArrowRight" });
+    view.rerender(
+      <DensityTimeline
+        {...props}
+        events={[...list]}
+        rows={[...rows]}
+        onHover={onHover}
+      />,
+    );
+    screen.getByText("Row a, 1700 to 1710, 2 events");
+    // New buckets drop the position; the same pointer spot reports again.
+    view.rerender(
+      <DensityTimeline
+        {...props}
+        events={list}
+        rows={rows}
+        buckets={[{ from: 1690, to: 1720, size: 10 }]}
+        onHover={onHover}
+      />,
+    );
+    expect(screen.queryByText(/Row a, /)).toBeNull();
+    onHover.mockClear();
+    fireEvent.mouseMove(grid(), { clientX: 48, clientY: 8 });
+    expect(onHover).toHaveBeenCalled();
+  });
+
+  it("clears pointer hover and keeps the popover on scroll", () => {
+    const onHover = vi.fn();
+    const view = render(
+      <DensityTimeline
+        events={list}
+        rows={rows}
+        buckets={buckets}
+        onHover={onHover}
+        renderRowPopover={(r) => <p>About {r.id}</p>}
+      />,
+    );
+    fireEvent.focus(screen.getByRole("button", { name: "Row a" }));
+    fireEvent.mouseMove(grid(), { clientX: 16, clientY: 8 });
+    fireEvent.scroll(view.container.querySelector(".tdm-scroll")!);
+    screen.getByText("About a");
+    expect(onHover).toHaveBeenLastCalledWith(null, null);
+  });
+
+  it("reopens at the data after an empty state", () => {
+    const late = [{ from: 1600, to: 1720, size: 10 }];
+    const view = render(
+      <DensityTimeline events={list} rows={rows} buckets={late} />,
+    );
+    const scroller = () => view.container.querySelector(".tdm-scroll")!;
+    expect(scroller().scrollLeft).toBe(320);
+    view.rerender(<DensityTimeline events={[]} rows={rows} buckets={late} />);
+    view.rerender(<DensityTimeline events={list} rows={rows} buckets={late} />);
+    expect(scroller().scrollLeft).toBe(320);
+  });
+
+  it("announces the Later column", () => {
+    render(
+      <DensityTimeline
+        events={list}
+        rows={[row("c", ["c"])]}
+        buckets={[{ from: 1690, to: 1710, size: 10 }]}
+      />,
+    );
+    fireEvent.keyDown(grid(), { key: "ArrowRight" });
+    screen.getByText("Row c, 1710 and later, 1 event");
+  });
+
   it("shows a replaceable empty state", () => {
     const view = render(<DensityTimeline events={[]} rows={rows} />);
     screen.getByText("No events to show");

@@ -176,20 +176,38 @@ export function DensityTimeline({
 
   const [hit, setHit] = useState<Hit | null>(null);
   const [focused, setFocused] = useState<Circle | null>(null);
-  const [popover, setPopover] = useState<{ id: string; top: number } | null>(
-    null,
-  );
+  const [popover, setPopover] = useState<{
+    id: string;
+    label: HTMLElement;
+    top: number;
+  } | null>(null);
 
-  // A hover or focus position belongs to the scene it was made in.
-  const [lastScene, setLastScene] = useState(scene);
-  if (lastScene !== scene) {
-    setLastScene(scene);
+  // Positions stay valid across re-renders until the rows or buckets change.
+  const orderKey = JSON.stringify(scene.rows.map((row) => row.id));
+  const layoutKey = `${orderKey}|${cellSize}|${scene.columns
+    .map((column) => column.bucket.start)
+    .join()}`;
+  const [lastLayout, setLastLayout] = useState(layoutKey);
+  if (lastLayout !== layoutKey) {
+    setLastLayout(layoutKey);
     setHit(null);
     setFocused(null);
     setPopover(null);
   }
+  useEffect(() => {
+    hoverKey.current = "";
+  }, [layoutKey]);
 
-  const highlight = useMemo(() => highlightFor(scene, hit), [scene, hit]);
+  const highlight = useMemo(() => {
+    if (!hit) return null;
+    const circles = hit.circles.flatMap(
+      (c) => scene.columns[c.col]?.circles.get(c.row) ?? [],
+    );
+    return highlightFor(scene, { ...hit, circles });
+  }, [scene, hit]);
+  const focusedCircle = focused
+    ? scene.columns[focused.col]?.circles.get(focused.row)
+    : undefined;
 
   const selected = useMemo((): Marked | null => {
     if (!selection) return null;
@@ -251,6 +269,7 @@ export function DensityTimeline({
   // Open at the first column that has something in it.
   const scrolled = useRef(false);
   useLayoutEffect(() => {
+    if (empty) scrolled.current = false;
     if (scrolled.current || empty || !scroller.current) return;
     scrolled.current = true;
     const first = scene.columns.findIndex((column) => column.circles.size > 0);
@@ -258,7 +277,6 @@ export function DensityTimeline({
     paint();
   }, [scene, empty, cellSize, paint]);
 
-  const orderKey = JSON.stringify(scene.rows.map((row) => row.id));
   const reportOrder = useRef(onRowOrderChange);
   useEffect(() => {
     reportOrder.current = onRowOrderChange;
@@ -296,7 +314,6 @@ export function DensityTimeline({
 
   function focusCircle(circle: Circle) {
     setFocused(circle);
-    hover({ col: circle.col, row: circle.row, circles: [circle] });
     const scroll = scroller.current!;
     const left = circle.col * cellSize;
     const top = circle.row * cellSize;
@@ -310,22 +327,23 @@ export function DensityTimeline({
     else if (top + cellSize > scroll.scrollTop + visibleHeight) {
       scroll.scrollTop = top + cellSize - visibleHeight;
     }
+    hover({ col: circle.col, row: circle.row, circles: [circle] });
   }
 
   function handleKey(event: KeyboardEvent) {
     if (event.key.startsWith("Arrow")) {
       event.preventDefault();
-      const next = focused
-        ? neighbour(scene, focused, event.key)
+      const next = focusedCircle
+        ? neighbour(scene, focusedCircle, event.key)
         : firstCircle(scene);
       if (next) focusCircle(next);
-    } else if ((event.key === "Enter" || event.key === " ") && focused) {
+    } else if ((event.key === "Enter" || event.key === " ") && focusedCircle) {
       event.preventDefault();
       activate(
         targetFor(scene, {
-          col: focused.col,
-          row: focused.row,
-          circles: [focused],
+          col: focusedCircle.col,
+          row: focusedCircle.row,
+          circles: [focusedCircle],
         }),
       );
     } else if (event.key === "Escape") {
@@ -334,13 +352,27 @@ export function DensityTimeline({
     }
   }
 
+  function offsetInRoot(label: HTMLElement) {
+    return (
+      label.getBoundingClientRect().top -
+      root.current!.getBoundingClientRect().top
+    );
+  }
+
   function openPopover(id: string, label: HTMLElement) {
     if (!renderRowPopover) return;
     clearTimeout(closeTimer.current);
-    const top =
-      label.getBoundingClientRect().top -
-      root.current!.getBoundingClientRect().top;
-    setPopover({ id, top });
+    setPopover({ id, label, top: offsetInRoot(label) });
+  }
+
+  function handleScroll() {
+    // The popover follows its label: keyboard focus itself can scroll.
+    if (popover) {
+      setPopover({ ...popover, top: offsetInRoot(popover.label) });
+    }
+    // The pointer is now over a different square than the highlighted one.
+    if (!focused) hover(null);
+    paint();
   }
 
   function closePopover() {
@@ -362,14 +394,14 @@ export function DensityTimeline({
 
   const popoverRow = scene.rows.find((row) => row.id === popover?.id);
   let announcement = "";
-  if (focused) {
-    const { bucket } = scene.columns[focused.col]!;
-    const count = focused.eventIds.length;
-    const end = Number.isFinite(bucket.end) ? formatTime(bucket.end) : "";
-    const range = Number.isFinite(bucket.start)
-      ? `${formatTime(bucket.start)}${end && ` to ${end}`}`
-      : `before ${end}`;
-    announcement = `${scene.rows[focused.row]!.label}, ${range}, ${count} ${
+  if (focusedCircle) {
+    const { bucket } = scene.columns[focusedCircle.col]!;
+    const count = focusedCircle.eventIds.length;
+    let range = `${formatTime(bucket.start)} to ${formatTime(bucket.end)}`;
+    if (bucket.start === -Infinity) range = `before ${formatTime(bucket.end)}`;
+    if (bucket.end === Infinity)
+      range = `${formatTime(bucket.start)} and later`;
+    announcement = `${scene.rows[focusedCircle.row]!.label}, ${range}, ${count} ${
       count === 1 ? "event" : "events"
     }`;
   }
@@ -385,14 +417,7 @@ export function DensityTimeline({
       role="group"
       aria-label={ariaLabel}
     >
-      <div
-        ref={scroller}
-        className="tdm-scroll"
-        onScroll={() => {
-          setPopover(null);
-          paint();
-        }}
-      >
+      <div ref={scroller} className="tdm-scroll" onScroll={handleScroll}>
         <div className="tdm-content" style={columnsStyle}>
           <div className="tdm-corner" />
           <div className="tdm-header" data-rotated={rotated || undefined}>
